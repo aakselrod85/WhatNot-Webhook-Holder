@@ -30,6 +30,17 @@ type ReconExtraTeam struct {
 	EventId  int64  `json:"event_id"`
 }
 
+// ReconOrderRow is one Whatnot team order and the event it maps to. Status: matched | mismatch |
+// price_mismatch | new (no free event, added) | unmatched_break (break not mapped or skipped).
+type ReconOrderRow struct {
+	OrderId     string `json:"order_id"`
+	Team        string `json:"team"`
+	WnCustomer  string `json:"wn_customer"`
+	OurCustomer string `json:"our_customer"` // "" when no event
+	EventId     int64  `json:"event_id"`     // 0 when no event
+	Status      string `json:"status"`
+}
+
 type ReconBreak struct {
 	WnName     string           `json:"wn_name"`
 	BreakId    int64            `json:"break_id"`
@@ -40,6 +51,7 @@ type ReconBreak struct {
 	ToFixPrice int              `json:"to_fix_price"`
 	ToAdd      []ReconToAdd     `json:"to_add"` // orders with no free event, added to the break as new events
 	Extra      []ReconExtraTeam `json:"extra"`
+	Orders     []ReconOrderRow  `json:"orders"`
 }
 
 type ReconUnplaced struct {
@@ -243,7 +255,12 @@ func (s *Service) reconcile(id int64, stream *entity.Stream, dryRun bool) (strin
 
 	for i, wb := range orders.Breaks {
 		m := matches[i]
-		rbk := ReconBreak{WnName: wb.Name, BreakId: m.BreakId, BreakName: m.BreakName, MatchedBy: m.By, ToAdd: []ReconToAdd{}, Extra: []ReconExtraTeam{}}
+		rbk := ReconBreak{WnName: wb.Name, BreakId: m.BreakId, BreakName: m.BreakName, MatchedBy: m.By, ToAdd: []ReconToAdd{}, Extra: []ReconExtraTeam{}, Orders: []ReconOrderRow{}}
+		if m.By == reconciliation.MatchedByNone || m.By == reconciliation.MatchedBySkip {
+			for _, o := range wb.Orders {
+				rbk.Orders = append(rbk.Orders, ReconOrderRow{OrderId: o.OrderId, Team: o.Team, WnCustomer: o.Username, Status: "unmatched_break"})
+			}
+		}
 		if m.By == reconciliation.MatchedByNone {
 			report.Blocking++
 			report.Breaks[i] = rbk
@@ -265,6 +282,13 @@ func (s *Service) reconcile(id int64, stream *entity.Stream, dryRun bool) (strin
 		}
 		res := reconciliation.CompareTeams(ords, evs)
 		rbk.Matched = res.Matched
+		for _, p := range res.Pairs {
+			row := ReconOrderRow{OrderId: p.Order.OrderId, Team: p.Order.Team, WnCustomer: p.Order.Username, EventId: p.EventId, Status: p.Status}
+			if e := eventById[p.EventId]; e != nil {
+				row.OurCustomer = e.Customer
+			}
+			rbk.Orders = append(rbk.Orders, row)
+		}
 		for _, f := range res.Fixes {
 			if f.Status == reconciliation.StatusPriceMismatch {
 				rbk.ToFixPrice++

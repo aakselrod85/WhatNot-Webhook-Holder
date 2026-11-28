@@ -18,6 +18,8 @@ const (
 
 	StatusMismatch      = "mismatch"
 	StatusPriceMismatch = "price_mismatch"
+	StatusMatched       = "matched"
+	StatusNew           = "new" // no free event: added as a new event
 
 	// GiveawayGap is the silence after the last team order that makes a giveaway belong to the next break.
 	GiveawayGap = 10 * time.Minute
@@ -142,7 +144,16 @@ type Fix struct {
 	Status string // mismatch | price_mismatch
 }
 
+// Pair is one order and the event it claimed (EventId 0 when none was free). Status is
+// StatusMatched, StatusMismatch, StatusPriceMismatch or StatusNew.
+type Pair struct {
+	Order   Order
+	EventId int64
+	Status  string
+}
+
 type TeamResult struct {
+	Pairs   []Pair // one per order, in order
 	Matched int
 	Fixes   []Fix
 	ToAdd   []Order // no free event with this team: added to the break as a new event
@@ -158,7 +169,7 @@ func isRealCustomer(c string) bool {
 
 // CompareTeams: each order claims the first unclaimed non-giveaway event with the same team.
 func CompareTeams(orders []Order, events []Event) TeamResult {
-	res := TeamResult{Fixes: []Fix{}, ToAdd: []Order{}, Extra: []Event{}}
+	res := TeamResult{Pairs: []Pair{}, Fixes: []Fix{}, ToAdd: []Order{}, Extra: []Event{}}
 	team := make([]Event, 0, len(events))
 	for _, e := range events {
 		if !e.IsGiveaway {
@@ -176,18 +187,23 @@ func CompareTeams(orders []Order, events []Event) TeamResult {
 		}
 		if idx < 0 {
 			res.ToAdd = append(res.ToAdd, o)
+			res.Pairs = append(res.Pairs, Pair{Order: o, Status: StatusNew})
 			continue
 		}
 		claimed[idx] = true
 		ev := team[idx]
+		status := StatusMatched
 		switch {
 		case Norm(ev.Customer) != Norm(o.Username):
-			res.Fixes = append(res.Fixes, Fix{Order: o, Event: ev, Status: StatusMismatch})
+			status = StatusMismatch
+			res.Fixes = append(res.Fixes, Fix{Order: o, Event: ev, Status: status})
 		case cents(ev.Price) != cents(o.Price):
-			res.Fixes = append(res.Fixes, Fix{Order: o, Event: ev, Status: StatusPriceMismatch})
+			status = StatusPriceMismatch
+			res.Fixes = append(res.Fixes, Fix{Order: o, Event: ev, Status: status})
 		default:
 			res.Matched++
 		}
+		res.Pairs = append(res.Pairs, Pair{Order: o, EventId: ev.Id, Status: status})
 	}
 	for i, e := range team {
 		if !claimed[i] && isRealCustomer(e.Customer) {
