@@ -31,6 +31,13 @@ type Photo struct {
 	LabelW    int64     `json:"-"          db:"label_w"`
 	LabelH    int64     `json:"-"          db:"label_h"`
 	LabelText string    `json:"-"          db:"label_text"`
+
+	// Set only for build cards (inventory items of a planned show's build); omitted on the old series path.
+	Source         string `json:"source,omitempty"           db:"-"`
+	BoxCode        string `json:"box_code,omitempty"         db:"-"`
+	HitBreakId     *int64 `json:"hit_break_id,omitempty"     db:"-"`
+	HitBreakNumber *int64 `json:"hit_break_number,omitempty" db:"-"`
+	HitStatus      string `json:"hit_status,omitempty"       db:"-"`
 }
 
 type Bounds struct {

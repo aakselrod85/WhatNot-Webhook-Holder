@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/SaloEater/WhatNot-Webhook-Holder/cache"
 	"github.com/SaloEater/WhatNot-Webhook-Holder/entity"
@@ -21,6 +22,11 @@ type SetStreamStatusResponse struct {
 func (s *Service) SetStreamStatus(stream *entity.Stream, status string) error {
 	if err := s.setStreamStatusNoSync(stream, status); err != nil {
 		return err
+	}
+	if status == entity.StreamStatusVerified {
+		if _, _, err := s.BoardHitRepositorier.BoardFillBuyers(stream.Id); err != nil {
+			log.Printf("fill hit buyers for show %d: %v", stream.Id, err)
+		}
 	}
 	s.syncDiscordShowAsync(stream.Id)
 	return nil

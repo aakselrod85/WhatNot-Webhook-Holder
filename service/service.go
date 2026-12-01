@@ -38,6 +38,7 @@ type Service struct {
 	repository.OverlayStateRepositorier
 	repository.WhatnotWebhookEventRepositorier
 	repository.ShowReconciliationRepositorier
+	repository.BoardHitRepositorier
 	// Discord tables live in the holder database; the show they refer to (by id) lives in mobwebapp's.
 	repository.DiscordFeedChannelRepositorier
 	repository.DiscordShowMessageRepositorier

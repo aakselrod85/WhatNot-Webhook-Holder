@@ -1,6 +1,10 @@
 package service
 
-import "github.com/SaloEater/WhatNot-Webhook-Holder/cache"
+import (
+	"fmt"
+
+	"github.com/SaloEater/WhatNot-Webhook-Holder/cache"
+)
 
 type SetActiveBreakRequest struct {
 	StreamId      int64  `json:"stream_id"`
@@ -15,6 +19,25 @@ func (s *Service) SetActiveBreak(r *SetActiveBreakRequest) (*SetActiveBreakRespo
 	stream, err := s.StreamRepositorier.Get(r.StreamId)
 	if err != nil {
 		return nil, err
+	}
+	if stream.ActiveBreakId != nil && (r.ActiveBreakId == nil || *r.ActiveBreakId != *stream.ActiveBreakId) {
+		confirmRequired, err := s.BoardHitRepositorier.BoardConfirmHitsBeforeNextBreak(stream.ChannelId)
+		if err != nil {
+			return nil, err
+		}
+		if confirmRequired {
+			pending, err := s.BoardHitRepositorier.BoardPendingCount(*stream.ActiveBreakId)
+			if err != nil {
+				return nil, err
+			}
+			if pending > 0 {
+				number, err := s.BoardHitRepositorier.BoardBreakNumber(*stream.ActiveBreakId)
+				if err != nil {
+					return nil, err
+				}
+				return nil, fmt.Errorf("Break %d has %d unconfirmed hits. Confirm them first.", number, pending)
+			}
+		}
 	}
 	stream.ActiveBreakId = r.ActiveBreakId
 	err = s.StreamRepositorier.SetActiveBreak(stream.Id, r.ActiveBreakId)

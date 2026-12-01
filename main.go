@@ -132,6 +132,7 @@ func main() {
 		BreakRepositorier:                      &repository_sqlx.BreakRepository{DB: mobDB},
 		StreamRepositorier:                     &repository_sqlx.StreamRepository{DB: mobDB},
 		EventRepositorier:                      &repository_sqlx.EventRepository{DB: mobDB},
+		BoardHitRepositorier:                   &repository_sqlx.BoardHitRepository{DB: mobDB},
 		ChannelRepositorier:                    &repository_sqlx.ChannelRepository{DB: mobDB},
 		TGChatRepositorier:                     &repository_sqlx.TGChatRepository{DB: db},
 		BoxRepositorier:                        &repository_sqlx.BoxRepository{DB: db},
@@ -276,6 +277,11 @@ func main() {
 	http.HandleFunc("/api/photo/mark_sold", routeBuilder.WrapRoute(apiO.PhotoMarkSold, api.HttpPost, true))
 	http.HandleFunc("/api/photo/restore", routeBuilder.WrapRoute(apiO.PhotoRestore, api.HttpPost, true))
 	http.HandleFunc("/api/photo/board", routeBuilder.WrapRoute(apiO.PhotoGetForBoard, api.HttpPost, true))
+	http.HandleFunc("/api/board/hit", routeBuilder.WrapRoute(apiO.BoardHit, api.HttpPost, true))
+	http.HandleFunc("/api/break/hits", routeBuilder.WrapRoute(apiO.BreakHits, api.HttpPost, true))
+	http.HandleFunc("/api/break/confirm_hits", routeBuilder.WrapRoute(apiO.BreakConfirmHits, api.HttpPost, true))
+	http.HandleFunc("/api/break/build", routeBuilder.WrapRoute(apiO.BreakBuild, api.HttpPost, true))
+	http.HandleFunc("/api/stream/fill_hit_buyers", routeBuilder.WrapRoute(apiO.StreamFillHitBuyers, api.HttpPost, true))
 	http.HandleFunc("/api/photo/rotate", routeBuilder.WrapRoute(apiO.PhotoRotate, api.HttpPost, true))
 	http.HandleFunc("/api/photo/bounds", routeBuilder.WrapRoute(apiO.PhotoBounds, api.HttpPost, true))
 	http.HandleFunc("/api/photo/thumbnail", routeBuilder.WrapRoute(apiO.PhotoThumbnail, api.HttpPost, true))
