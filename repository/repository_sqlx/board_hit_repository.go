@@ -71,7 +71,7 @@ FROM show_breaks b
 JOIN planned_shows ps ON ps.show_id = b.show_id
 LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
 JOIN build_slots bs ON bs.planned_show_id = ps.id AND bs.scanned
-                   AND (bs.planned_break_id = cur.id OR (bs.planned_break_id IS NULL AND bs.pool_code IS NOT NULL))
+                   AND (bs.planned_break_id = cur.id OR bs.planned_break_id IS NULL)
 JOIN inventory_items i ON i.id = bs.inventory_item_id
 JOIN cards c ON c.id = i.card_id
 JOIN show_photos p ON p.inventory_item_id = i.id
@@ -408,7 +408,7 @@ FROM show_breaks b
 JOIN planned_shows ps ON ps.show_id = b.show_id
 LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
 LEFT JOIN build_slots bs ON bs.planned_show_id = ps.id AND bs.scanned
-     AND (bs.planned_break_id = cur.id OR (bs.planned_break_id IS NULL AND bs.pool_code IS NOT NULL))
+     AND (bs.planned_break_id = cur.id OR bs.planned_break_id IS NULL)
      AND EXISTS (SELECT 1 FROM show_photos p WHERE p.inventory_item_id = bs.inventory_item_id)
 LEFT JOIN break_hits h ON h.inventory_item_id = bs.inventory_item_id AND h.source = 'board'
 WHERE b.id = $1 AND b.deleted_at IS NULL
