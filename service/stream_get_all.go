@@ -10,6 +10,7 @@ type GetStreamResponse struct {
 	Id            int64   `json:"id"`
 	Name          string  `json:"name"`
 	CreatedAt     int64   `json:"created_at"`
+	ShowAt        int64   `json:"show_at"`
 	IsEnded       bool    `json:"is_ended"`
 	Status        string  `json:"status"`
 	WhatnotShowId *string `json:"whatnot_show_id"`
@@ -48,6 +49,7 @@ func (s *Service) GetChannelStreams(r *GetChannelStreamsRequest) (*GetChannelStr
 		streamResponse := GetStreamResponse{}
 		streamResponse.Id = stream.Id
 		streamResponse.CreatedAt = stream.CreatedAt.UnixMilli()
+		streamResponse.ShowAt = stream.ShowAt.UnixMilli()
 		streamResponse.Name = stream.Name
 		streamResponse.IsEnded = stream.IsEnded
 		streamResponse.Status = stream.Status

@@ -9,6 +9,8 @@ type Stream struct {
 	Name            string    `db:"name" json:"name"`
 	ChannelId       int64     `json:"channel_id" db:"channel_id"`
 	CreatedAt       time.Time `db:"created_at" json:"created_at"`
+	// ShowAt is when the show runs: started, else scheduled, else created. The frontend names the show from it.
+	ShowAt          time.Time `db:"show_at" json:"show_at"`
 	IsDeleted       bool      `json:"is_deleted" db:"is_deleted"`
 	IsEnded         bool      `json:"is_ended" db:"is_ended"`
 	ActiveBreakId   *int64    `json:"active_break_id" db:"active_break_id"`

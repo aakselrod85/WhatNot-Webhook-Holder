@@ -17,7 +17,8 @@ type StreamRepository struct {
 }
 
 // streamCols maps shows onto entity.Stream; is_ended is derived from the status.
-const streamCols = `s.id, s.title AS name, s.channel_id, s.created_at, (s.deleted_at IS NOT NULL) AS is_deleted,
+const streamCols = `s.id, s.title AS name, s.channel_id, s.created_at, COALESCE(s.started_at, s.scheduled_at, s.created_at) AS show_at,
+	(s.deleted_at IS NOT NULL) AS is_deleted,
 	(s.status IN ('ended', 'failed_to_verify', 'verified')) AS is_ended, s.active_break_id, s.whatnot_show_id,
 	NULLIF(s.whatnot_show_title, '') AS whatnot_show_name,
 	CASE WHEN s.status = 'scheduled' THEN 'planned' ELSE s.status END AS status`
