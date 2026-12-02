@@ -102,3 +102,23 @@ func (s *Service) FillHitBuyers(r *FillHitBuyersRequest) (*FillHitBuyersResponse
 func (s *Service) BreakBuild(r *BreakHitsRequest) (*entity.BreakBuild, error) {
 	return s.BoardHitRepositorier.BoardBreakBuild(r.BreakId)
 }
+
+// BreakTeamPrices is what the price boards read per team: the break's build cards when it has any, otherwise the
+// photos of the break's series (the old path).
+func (s *Service) BreakTeamPrices(r *BreakHitsRequest) ([]*entity.SeriesTeamTotal, error) {
+	totals, err := s.BoardHitRepositorier.BoardTeamPrices(r.BreakId)
+	if err != nil {
+		return nil, err
+	}
+	if len(totals) > 0 {
+		return totals, nil
+	}
+	dayBreak, err := s.GetBreak(&GetBreakRequest{Id: r.BreakId})
+	if err != nil {
+		return nil, err
+	}
+	if dayBreak == nil || dayBreak.SeriesId == nil {
+		return []*entity.SeriesTeamTotal{}, nil
+	}
+	return s.SeriesGetPrices(&SeriesGetPricesRequest{SeriesId: *dayBreak.SeriesId})
+}

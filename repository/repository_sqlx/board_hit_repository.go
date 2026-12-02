@@ -421,3 +421,24 @@ GROUP BY ps.id, ps.title, cur.number`, breakId)
 	}
 	return &build, nil
 }
+
+func (r *BoardHitRepository) BoardTeamPrices(breakId int64) ([]*entity.SeriesTeamTotal, error) {
+	totals := []*entity.SeriesTeamTotal{}
+	err := r.DB.Select(&totals, `
+SELECT COALESCE(bs.spot_label, c.team_slot, '') AS team,
+       COALESCE(SUM(ROUND(i.value)) FILTER (WHERE h.id IS NULL), 0)::bigint AS price_left,
+       COALESCE(SUM(ROUND(i.value)), 0)::bigint AS total_price
+FROM show_breaks b
+JOIN planned_shows ps ON ps.show_id = b.show_id
+LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
+JOIN build_slots bs ON bs.planned_show_id = ps.id AND bs.scanned
+                   AND (bs.planned_break_id = cur.id OR bs.planned_break_id IS NULL)
+JOIN inventory_items i ON i.id = bs.inventory_item_id
+JOIN cards c ON c.id = i.card_id
+JOIN show_photos p ON p.inventory_item_id = i.id
+LEFT JOIN break_hits h ON h.inventory_item_id = i.id AND h.source = 'board'
+WHERE b.id = $1 AND b.deleted_at IS NULL
+GROUP BY 1
+ORDER BY 1`, breakId)
+	return totals, err
+}

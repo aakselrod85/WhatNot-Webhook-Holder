@@ -14,6 +14,9 @@ type BoardHitRepositorier interface {
 	BoardBreakHits(breakId int64) ([]*entity.BoardHit, error)
 	// BoardBreakBuild describes the planned show attached to the break's show; nil, nil when there is none.
 	BoardBreakBuild(breakId int64) (*entity.BreakBuild, error)
+	// BoardTeamPrices sums the break's build cards per spot label (team): everything, and what is not hit yet.
+	// Empty when the break has no build cards.
+	BoardTeamPrices(breakId int64) ([]*entity.SeriesTeamTotal, error)
 	// BoardConfirmHits confirms the break's pending board hits and returns how many, plus the show id and
 	// whether that show is verified.
 	BoardConfirmHits(breakId int64) (confirmed int64, showId int64, verified bool, err error)
