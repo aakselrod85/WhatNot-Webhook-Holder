@@ -7,6 +7,7 @@ type BoardHit struct {
 	Team        string `json:"team"        db:"team"`
 	Url         string `json:"url"         db:"url"`
 	Status      string `json:"status"      db:"status"`
+	Locked      bool   `json:"locked"      db:"locked"` // buyer filled: can no longer be removed
 }
 
 // UnresolvedHit is a confirmed board hit whose buyer could not be filled.

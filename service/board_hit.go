@@ -122,3 +122,15 @@ func (s *Service) BreakTeamPrices(r *BreakHitsRequest) ([]*entity.SeriesTeamTota
 	}
 	return s.SeriesGetPrices(&SeriesGetPricesRequest{SeriesId: *dayBreak.SeriesId})
 }
+
+type BreakHitRemoveRequest struct {
+	HitId int64 `json:"hit_id"`
+}
+
+// BreakHitRemove un-marks a card: it deletes its board hit, pending or confirmed, as long as no buyer is filled.
+func (s *Service) BreakHitRemove(r *BreakHitRemoveRequest) (*BoardHitResponse, error) {
+	if err := s.BoardHitRepositorier.BoardRemoveHit(r.HitId); err != nil {
+		return nil, err
+	}
+	return &BoardHitResponse{Success: true}, nil
+}

@@ -38,6 +38,8 @@ type Photo struct {
 	HitBreakId     *int64 `json:"hit_break_id,omitempty"     db:"-"`
 	HitBreakNumber *int64 `json:"hit_break_number,omitempty" db:"-"`
 	HitStatus      string `json:"hit_status,omitempty"       db:"-"`
+	HitId          *int64 `json:"hit_id,omitempty"           db:"-"`
+	HitLocked      bool   `json:"hit_locked,omitempty"       db:"-"` // the hit has its buyer filled and can no longer be removed
 }
 
 type Bounds struct {

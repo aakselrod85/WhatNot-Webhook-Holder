@@ -58,6 +58,7 @@ type boardCardRow struct {
 	HitBreakId     sql.NullInt64   `db:"hit_break_id"`
 	HitBreakNumber sql.NullInt64   `db:"hit_break_number"`
 	HitStatus      sql.NullString  `db:"hit_status"`
+	HitLocked      sql.NullBool    `db:"hit_locked"`
 }
 
 func (r *BoardHitRepository) BoardBuildCards(breakId int64) ([]*entity.Photo, error) {
@@ -66,7 +67,8 @@ func (r *BoardHitRepository) BoardBuildCards(breakId int64) ([]*entity.Photo, er
 SELECT i.id, c.description, COALESCE(bs.spot_label, c.team_slot) AS team_slot, i.value, p.url, p.rotation,
        p.art_x, p.art_y, p.art_w, p.art_h, p.label_x, p.label_y, p.label_w, p.label_h, p.label_text::text AS label_text,
        pb.number AS break_number, bs.pool_code, i.created_at,
-       h.id AS hit_id, h.break_id AS hit_break_id, hb.number AS hit_break_number, h.status AS hit_status
+       h.id AS hit_id, h.break_id AS hit_break_id, hb.number AS hit_break_number, h.status AS hit_status,
+       (h.buyer_filled_at IS NOT NULL) AS hit_locked
 FROM show_breaks b
 JOIN planned_shows ps ON ps.show_id = b.show_id
 LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
@@ -112,6 +114,9 @@ ORDER BY i.created_at, i.id`, breakId)
 		}
 		if row.HitId.Valid {
 			p.HitStatus = row.HitStatus.String
+			hitId := row.HitId.Int64
+			p.HitId = &hitId
+			p.HitLocked = row.HitLocked.Bool
 			if row.HitBreakId.Valid {
 				v := row.HitBreakId.Int64
 				p.HitBreakId = &v
@@ -209,7 +214,8 @@ WHERE h.inventory_item_id = $1 AND h.source = 'board'`, id); e != nil && e != sq
 func (r *BoardHitRepository) BoardBreakHits(breakId int64) ([]*entity.BoardHit, error) {
 	hits := []*entity.BoardHit{}
 	err := r.DB.Select(&hits, `
-SELECT h.id, h.description, COALESCE(bs.spot_label, c.team_slot, '') AS team, COALESCE(p.url, '') AS url, h.status
+SELECT h.id, h.description, COALESCE(bs.spot_label, c.team_slot, '') AS team, COALESCE(p.url, '') AS url, h.status,
+       (h.buyer_filled_at IS NOT NULL) AS locked
 FROM break_hits h
 LEFT JOIN inventory_items i ON i.id = h.inventory_item_id
 LEFT JOIN cards c ON c.id = i.card_id
@@ -441,4 +447,95 @@ WHERE b.id = $1 AND b.deleted_at IS NULL
 GROUP BY 1
 ORDER BY 1`, breakId)
 	return totals, err
+}
+
+func (r *BoardHitRepository) BoardShowRules(breakId int64) (*entity.BuildShowRules, error) {
+	rules := entity.BuildShowRules{}
+	err := r.DB.Get(&rules, `
+SELECT ps.id AS planned_show_id, ps.title, COALESCE(ps.mode, '') AS mode,
+       COALESCE(cur.number, b.number) AS break_number,
+       (pool.planned_show_id IS NOT NULL) AS has_pool,
+       COALESCE(pool.boxes_per_break, 0) AS boxes_per_break, COALESCE(pool.used_boxes, 0) AS used_boxes
+FROM show_breaks b
+JOIN planned_shows ps ON ps.show_id = b.show_id
+LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
+LEFT JOIN planned_show_pools pool ON pool.planned_show_id = ps.id
+WHERE b.id = $1 AND b.deleted_at IS NULL
+ORDER BY ps.id
+LIMIT 1`, breakId)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &rules, nil
+}
+
+func (r *BoardHitRepository) BoardShowLines(plannedShowId int64) ([]*entity.BuildShowLine, error) {
+	lines := []*entity.BuildShowLine{}
+	err := r.DB.Select(&lines, `
+SELECT id, label, qty, break_from, break_to, price_low::float8 AS price_low, price_high::float8 AS price_high,
+       sign_multiplier::float8 AS sign_multiplier, sign_low::float8 AS sign_low, sign_high::float8 AS sign_high
+FROM planned_show_lines
+WHERE planned_show_id = $1
+ORDER BY sort, id`, plannedShowId)
+	return lines, err
+}
+
+func (r *BoardHitRepository) BoardCardCounts(breakId int64) (int64, int64, error) {
+	var counts struct {
+		Unsold int64 `db:"unsold"`
+		Sold   int64 `db:"sold"`
+	}
+	err := r.DB.Get(&counts, `
+SELECT COUNT(*) FILTER (WHERE h.id IS NULL) AS unsold, COUNT(*) FILTER (WHERE h.id IS NOT NULL) AS sold
+FROM show_breaks b
+JOIN planned_shows ps ON ps.show_id = b.show_id
+LEFT JOIN planned_breaks cur ON cur.planned_show_id = ps.id AND cur.break_id = b.id
+JOIN build_slots bs ON bs.planned_show_id = ps.id AND bs.scanned
+                   AND (bs.planned_break_id = cur.id OR bs.planned_break_id IS NULL)
+JOIN inventory_items i ON i.id = bs.inventory_item_id
+JOIN cards c ON c.id = i.card_id
+JOIN show_photos p ON p.inventory_item_id = i.id
+LEFT JOIN break_hits h ON h.inventory_item_id = i.id AND h.source = 'board'
+WHERE b.id = $1 AND b.deleted_at IS NULL`, breakId)
+	return counts.Unsold, counts.Sold, err
+}
+
+func (r *BoardHitRepository) BoardSetUsedBoxes(plannedShowId int64, used int64) error {
+	_, err := r.DB.Exec(`
+INSERT INTO planned_show_pools (planned_show_id, used_boxes) VALUES ($1, $2)
+ON CONFLICT (planned_show_id) DO UPDATE SET used_boxes = excluded.used_boxes`, plannedShowId, used)
+	return err
+}
+
+func (r *BoardHitRepository) BoardSetBoxesPerBreak(plannedShowId int64, amount int64) error {
+	_, err := r.DB.Exec(`
+INSERT INTO planned_show_pools (planned_show_id, boxes_per_break) VALUES ($1, $2)
+ON CONFLICT (planned_show_id) DO UPDATE SET boxes_per_break = excluded.boxes_per_break`, plannedShowId, amount)
+	return err
+}
+
+func (r *BoardHitRepository) BoardRemoveHit(hitId int64) error {
+	var removed int64
+	err := r.DB.Get(&removed, `DELETE FROM break_hits WHERE id = $1 AND source = 'board' AND buyer_filled_at IS NULL RETURNING id`, hitId)
+	if err == nil {
+		return nil
+	}
+	if err != sql.ErrNoRows {
+		return err
+	}
+	var source string
+	err = r.DB.Get(&source, `SELECT source FROM break_hits WHERE id = $1`, hitId)
+	if err == sql.ErrNoRows {
+		return &repository.BoardHitError{Msg: "That hit is already removed."}
+	}
+	if err != nil {
+		return err
+	}
+	if source != "board" {
+		return &repository.BoardHitError{Msg: "That hit was typed in MOB AIO. Remove it on the show's page there."}
+	}
+	return &repository.BoardHitError{Msg: "That hit already has its buyer, so it can't be removed."}
 }
