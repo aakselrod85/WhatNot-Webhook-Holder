@@ -204,8 +204,6 @@ func main() {
 
 	http.HandleFunc("/api/channel/set_active_stream", routeBuilder.WrapRoute(apiO.SetActiveStream, api.HttpPost, true))
 	http.HandleFunc("/api/stream/set_active_break", routeBuilder.WrapRoute(apiO.SetActiveBreak, api.HttpPost, true))
-	http.HandleFunc("/api/whatnot/shows", routeBuilder.WrapRoute(apiO.WhatnotShowsList, api.HttpPost, true))
-	http.HandleFunc("/api/stream/set_whatnot_show", routeBuilder.WrapRoute(apiO.SetStreamWhatnotShow, api.HttpPost, true))
 	http.HandleFunc("/api/stream/set_status", routeBuilder.WrapRoute(apiO.StreamSetStatus, api.HttpPost, true))
 	http.HandleFunc("/api/stream/reconcile", routeBuilder.WrapRoute(apiO.StreamReconcile, api.HttpPost, true))
 	http.HandleFunc("/api/stream/reconciliation", routeBuilder.WrapRoute(apiO.StreamReconciliation, api.HttpPost, true))

@@ -2,6 +2,7 @@ package repository_sqlx
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -380,8 +381,7 @@ ORDER BY sp."position", sp.id`, showId)
 		}
 		customerId := chosen.customerId.Int64
 		if !chosen.customerId.Valid {
-			err = tx.Get(&customerId, `INSERT INTO customers (username, username_key) VALUES ($1, $2)
-ON CONFLICT (username_key) DO UPDATE SET username_key = excluded.username_key RETURNING id`, chosen.name, chosen.key)
+			customerId, err = findOrCreateCustomer(tx, chosen.name, chosen.key)
 			if err != nil {
 				return 0, nil, err
 			}
@@ -538,4 +538,34 @@ func (r *BoardHitRepository) BoardRemoveHit(hitId int64) error {
 		return &repository.BoardHitError{Msg: "That hit was typed in MOB AIO. Remove it on the show's page there."}
 	}
 	return &repository.BoardHitError{Msg: "That hit already has its buyer, so it can't be removed."}
+}
+
+// findOrCreateCustomer resolves a typed name: a customer whose current key matches (one with a whatnot_user_id
+// first, then the newest), else the customer that held the name per customer_usernames (newest last_seen first),
+// else a new customer with its first customer_usernames row.
+func findOrCreateCustomer(tx *sqlx.Tx, name, key string) (int64, error) {
+	var id int64
+	err := tx.Get(&id, `SELECT id FROM customers WHERE username_key = $1
+ORDER BY (whatnot_user_id IS NOT NULL) DESC, created_at DESC, id DESC LIMIT 1`, key)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	err = tx.Get(&id, `SELECT customer_id FROM customer_usernames WHERE username_key = $1
+ORDER BY last_seen DESC, customer_id DESC LIMIT 1`, key)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	err = tx.Get(&id, `INSERT INTO customers (username, username_key) VALUES ($1, $2) RETURNING id`, name, key)
+	if err != nil {
+		return 0, err
+	}
+	_, err = tx.Exec(`INSERT INTO customer_usernames (customer_id, username, username_key, first_seen, last_seen)
+VALUES ($1, $2, $3, now(), now())`, id, name, key)
+	return id, err
 }

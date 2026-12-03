@@ -25,8 +25,6 @@ type StreamRepositorier interface {
 	GetPriorBuyers(channelId int64, excludeStreamId int64, before time.Time) ([]string, error)
 	// GetByWhatnotShowId returns the live show of the channel bound to the Whatnot show; nil, nil when none is.
 	GetByWhatnotShowId(channelId int64, whatnotShowId string) (*entity.Stream, error)
-	// SetWhatnotShow binds the show to a Whatnot show (content non-nil) or unbinds it (whatnotShowId and content nil).
-	SetWhatnotShow(streamId int64, whatnotShowId *string, content *entity.WhatnotShowContent) error
 	// UpdateWhatnotContent overwrites the bound Whatnot show's content fields on the show.
 	UpdateWhatnotContent(streamId int64, content *entity.WhatnotShowContent) error
 	// GetWhatnotShow returns the show's Whatnot-bound content (title = the show's own); nil, nil when the show is

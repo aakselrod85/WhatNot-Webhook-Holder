@@ -113,17 +113,6 @@ func (r *StreamRepository) SetActiveBreak(id int64, breakId *int64) error {
 	return err
 }
 
-func (r *StreamRepository) SetWhatnotShow(streamId int64, whatnotShowId *string, c *entity.WhatnotShowContent) error {
-	if c == nil {
-		_, err := r.DB.Exec(`UPDATE shows SET whatnot_show_id = NULL, whatnot_show_title = '', description = '', thumbnail_url = '', visibility = '' WHERE id = $1`, streamId)
-		return err
-	}
-	_, err := r.DB.Exec(`UPDATE shows SET whatnot_show_id = $2, description = $3, thumbnail_url = $4, visibility = $5,
-		scheduled_at = COALESCE($6, scheduled_at), ended_at = COALESCE($7, ended_at), whatnot_show_title = $8 WHERE id = $1`,
-		streamId, whatnotShowId, c.Description, c.ThumbnailUrl, c.Visibility, c.ScheduledAt, c.EndedAt, c.Title)
-	return err
-}
-
 func (r *StreamRepository) UpdateWhatnotContent(streamId int64, c *entity.WhatnotShowContent) error {
 	_, err := r.DB.Exec(`UPDATE shows SET description = $2, thumbnail_url = $3, visibility = $4,
 		scheduled_at = COALESCE($5, scheduled_at), whatnot_show_title = COALESCE(NULLIF($6, ''), whatnot_show_title) WHERE id = $1`,
