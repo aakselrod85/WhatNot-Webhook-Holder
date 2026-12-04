@@ -12,6 +12,9 @@ type BoardHitRepositorier interface {
 	BoardBuildCards(breakId int64) ([]*entity.Photo, error)
 	// BoardAddHits inserts pending board hits in one transaction. Returns a user-facing error (BoardHitError).
 	BoardAddHits(breakId int64, itemIds []int64) error
+	// BoardAddSpotHit records a hit for a break spot alone (manual, confirmed, card not entered), like mobwebapp's
+	// Hit button. Returns a user-facing error (BoardHitError) when the break or spot is not valid.
+	BoardAddSpotHit(breakId, spotId int64) error
 	BoardBreakHits(breakId int64) ([]*entity.BoardHit, error)
 	// BoardRemoveHit deletes a board hit (pending or confirmed) that has no buyer filled yet, which puts its card
 	// back on the board. Returns a user-facing error (BoardHitError) when it cannot.

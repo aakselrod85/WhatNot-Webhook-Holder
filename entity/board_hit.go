@@ -1,13 +1,17 @@
 package entity
 
-// BoardHit is a break_hits row created from the board (source = 'board').
+// BoardHit is a break_hits row of a break: a board hit (source = 'board') or a manual one (a side-card hit from the
+// controls page, or one typed in MOB AIO). Manual hits are listed only; they are removed in MOB AIO.
 type BoardHit struct {
 	Id          int64  `json:"id"          db:"id"`
 	Description string `json:"description" db:"description"`
 	Team        string `json:"team"        db:"team"`
 	Url         string `json:"url"         db:"url"`
 	Status      string `json:"status"      db:"status"`
-	Locked      bool   `json:"locked"      db:"locked"` // buyer filled: can no longer be removed
+	Locked      bool   `json:"locked"      db:"locked"`   // buyer filled: can no longer be removed
+	Source      string `json:"source"      db:"source"`   // 'board' or 'manual'
+	Username    string `json:"username"    db:"username"` // the buyer, when one is set
+	SpotId      *int64 `json:"spot_id"     db:"spot_id"`  // the spot of a side-card hit (or of a filled buyer)
 }
 
 // UnresolvedHit is a confirmed board hit whose buyer could not be filled.

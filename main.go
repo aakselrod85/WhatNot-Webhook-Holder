@@ -279,6 +279,7 @@ func main() {
 	http.HandleFunc("/api/break/hits", routeBuilder.WrapRoute(apiO.BreakHits, api.HttpPost, true))
 	http.HandleFunc("/api/break/confirm_hits", routeBuilder.WrapRoute(apiO.BreakConfirmHits, api.HttpPost, true))
 	http.HandleFunc("/api/break/hit/remove", routeBuilder.WrapRoute(apiO.BreakHitRemove, api.HttpPost, true))
+	http.HandleFunc("/api/break/spot_hit", routeBuilder.WrapRoute(apiO.BreakSpotHit, api.HttpPost, true))
 	http.HandleFunc("/api/break/build", routeBuilder.WrapRoute(apiO.BreakBuild, api.HttpPost, true))
 	http.HandleFunc("/api/break/team_prices", routeBuilder.WrapRoute(apiO.BreakTeamPrices, api.HttpPost, true))
 	http.HandleFunc("/api/break/series", routeBuilder.WrapRoute(apiO.BreakSeries, api.HttpPost, true))

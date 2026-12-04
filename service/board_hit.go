@@ -134,3 +134,16 @@ func (s *Service) BreakHitRemove(r *BreakHitRemoveRequest) (*BoardHitResponse, e
 	}
 	return &BoardHitResponse{Success: true}, nil
 }
+
+type BreakSpotHitRequest struct {
+	BreakId int64 `json:"break_id"`
+	SpotId  int64 `json:"spot_id"`
+}
+
+// BreakSpotHit records a hit for a break spot alone (no card entered), like mobwebapp's own Hit button.
+func (s *Service) BreakSpotHit(r *BreakSpotHitRequest) (*BoardHitResponse, error) {
+	if err := s.BoardHitRepositorier.BoardAddSpotHit(r.BreakId, r.SpotId); err != nil {
+		return nil, err
+	}
+	return &BoardHitResponse{Success: true}, nil
+}

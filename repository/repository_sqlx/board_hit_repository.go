@@ -216,13 +216,14 @@ func (r *BoardHitRepository) BoardBreakHits(breakId int64) ([]*entity.BoardHit, 
 	hits := []*entity.BoardHit{}
 	err := r.DB.Select(&hits, `
 SELECT h.id, h.description, COALESCE(bs.spot_label, c.team_slot, '') AS team, COALESCE(p.url, '') AS url, h.status,
-       (h.buyer_filled_at IS NOT NULL) AS locked
+       (h.buyer_filled_at IS NOT NULL) AS locked, h.source, COALESCE(cu.username, '') AS username, h.spot_id
 FROM break_hits h
 LEFT JOIN inventory_items i ON i.id = h.inventory_item_id
 LEFT JOIN cards c ON c.id = i.card_id
 LEFT JOIN build_slots bs ON bs.inventory_item_id = i.id
 LEFT JOIN show_photos p ON p.inventory_item_id = i.id
-WHERE h.break_id = $1 AND h.source = 'board'
+LEFT JOIN customers cu ON cu.id = h.customer_id
+WHERE h.break_id = $1
 ORDER BY h.id`, breakId)
 	return hits, err
 }
@@ -519,9 +520,18 @@ ON CONFLICT (planned_show_id) DO UPDATE SET boxes_per_break = excluded.boxes_per
 
 func (r *BoardHitRepository) BoardRemoveHit(hitId int64) error {
 	var removed int64
-	err := r.DB.Get(&removed, `DELETE FROM break_hits WHERE id = $1 AND source = 'board' AND buyer_filled_at IS NULL RETURNING id`, hitId)
+	// Removable: a board hit with no buyer filled yet, or a side-card hit (manual, no card, made for a spot from the
+	// controls page). Other manual hits were typed in MOB AIO and are removed there.
+	err := r.DB.Get(&removed, `DELETE FROM break_hits WHERE id = $1
+AND ((source = 'board' AND buyer_filled_at IS NULL)
+  OR (source = 'manual' AND inventory_item_id IS NULL AND spot_id IS NOT NULL))
+RETURNING id`, hitId)
 	if err == nil {
 		return nil
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23503" {
+		return &repository.BoardHitError{Msg: "That hit already has buyback or shipping work on it. Remove it on the show's page in MOB AIO."}
 	}
 	if err != sql.ErrNoRows {
 		return err
@@ -568,4 +578,56 @@ ORDER BY last_seen DESC, customer_id DESC LIMIT 1`, key)
 	_, err = tx.Exec(`INSERT INTO customer_usernames (customer_id, username, username_key, first_seen, last_seen)
 VALUES ($1, $2, $3, now(), now())`, id, name, key)
 	return id, err
+}
+
+func (r *BoardHitRepository) BoardAddSpotHit(breakId, spotId int64) error {
+	tx, err := r.DB.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var showId int64
+	err = tx.Get(&showId, `SELECT b.show_id FROM show_breaks b JOIN shows s ON s.id = b.show_id
+WHERE b.id = $1 AND b.deleted_at IS NULL AND s.deleted_at IS NULL`, breakId)
+	if err == sql.ErrNoRows {
+		return &repository.BoardHitError{Msg: "That break does not exist."}
+	}
+	if err != nil {
+		return err
+	}
+
+	var spot struct {
+		Id           int64         `db:"id"`
+		BreakId      int64         `db:"break_id"`
+		Label        string        `db:"label"`
+		CustomerId   sql.NullInt64 `db:"customer_id"`
+		CustomerName string        `db:"customer_name"`
+	}
+	err = tx.Get(&spot, `SELECT id, break_id, label, customer_id, COALESCE(customer_name, '') AS customer_name
+FROM break_spots WHERE id = $1 AND deleted_at IS NULL`, spotId)
+	if err == sql.ErrNoRows || (err == nil && spot.BreakId != breakId) {
+		return &repository.BoardHitError{Msg: "That spot isn't in this break."}
+	}
+	if err != nil {
+		return err
+	}
+
+	var customerId sql.NullInt64
+	if spot.CustomerId.Valid {
+		customerId = spot.CustomerId
+	} else if name, key, ok := cleanBuyerName(spot.CustomerName); ok {
+		id, err := findOrCreateCustomer(tx, name, key)
+		if err != nil {
+			return err
+		}
+		customerId = sql.NullInt64{Int64: id, Valid: true}
+	}
+
+	_, err = tx.Exec(`INSERT INTO break_hits (break_id, inventory_item_id, description, customer_id, spot_id)
+VALUES ($1, NULL, $2, $3, $4)`, breakId, spot.Label+" (card not entered)", customerId, spot.Id)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
